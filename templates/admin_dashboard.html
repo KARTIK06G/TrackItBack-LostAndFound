@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h2 style="margin: 0;">Admin Command Center</h2>
+    <p style="color: var(--text-muted); margin: 0.25rem 0 0 0;">Platform integrity operations, verification queues, and system performance analytics.</p>
+</div>
+
+<!-- ANALYTICS CARDS GRID -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
+    <div class="card" style="padding: 1.5rem; text-align: center; margin-bottom: 0; border-top: 4px solid var(--primary);">
+        <div style="font-size: 2.25rem; font-weight: 800; color: var(--primary);">{{ stats.total_users }}</div>
+        <div style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-top: 0.5rem;">Active Students</div>
+    </div>
+    <div class="card" style="padding: 1.5rem; text-align: center; margin-bottom: 0; border-top: 4px solid var(--secondary);">
+        <div style="font-size: 2.25rem; font-weight: 800; color: var(--secondary);">{{ stats.total_items }}</div>
+        <div style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-top: 0.5rem;">Total Reports</div>
+    </div>
+    <div class="card" style="padding: 1.5rem; text-align: center; margin-bottom: 0; border-top: 4px solid var(--accent);">
+        <div style="font-size: 2.25rem; font-weight: 800; color: var(--accent);">{{ stats.total_returned }}</div>
+        <div style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-top: 0.5rem;">Verified Returns</div>
+    </div>
+    <div class="card" style="padding: 1.5rem; text-align: center; margin-bottom: 0; border-top: 4px solid #f59e0b;">
+        <div style="font-size: 2.25rem; font-weight: 800; color: #f59e0b;">{{ stats.recovery_rate }}%</div>
+        <div style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-top: 0.5rem;">Recovery Success</div>
+    </div>
+</div>
+
+<!-- CHART.JS ANALYTICS DASHBOARD -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 2rem; margin-bottom: 3rem;">
+    <!-- Chart 1: Category Split -->
+    <div class="card" style="padding: 1.75rem; margin-bottom: 0; min-height: 320px;">
+        <h3 style="margin-top: 0; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 1rem;">
+            📊 Category Distribution
+        </h3>
+        <div style="position: relative; height: 230px;">
+            <canvas id="categoryChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Chart 2: System Status -->
+    <div class="card" style="padding: 1.75rem; margin-bottom: 0; min-height: 320px;">
+        <h3 style="margin-top: 0; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; margin-bottom: 1rem;">
+            📈 Platform Transaction Metrics
+        </h3>
+        <div style="position: relative; height: 230px;">
+            <canvas id="statusChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- MODERATION QUEUE -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 2px solid var(--border); padding-bottom: 0.5rem;">
+    <h3 style="margin: 0;">Verification Moderation Queue</h3>
+    <span class="badge badge-lost" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">Pending Approval: {{ items | length }}</span>
+</div>
+
+{% if items %}
+<div style="display: flex; flex-direction: column; gap: 2rem;">
+    {% for item in items %}
+    <div class="card" style="padding: 2rem; position: relative; margin-bottom: 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <span class="badge badge-{{ item.type }}" style="padding: 0.5rem 1rem; font-size: 0.8rem;">{{ item.type | title }} Item</span>
+                <span style="font-size: 0.85rem; color: var(--text-muted);">Reported on {{ item.date.strftime('%Y-%m-%d') }}</span>
+            </div>
+            <div style="font-size: 0.9rem;">
+                <strong>Posted by:</strong> {{ item.author.name }} (<a href="mailto:{{ item.author.email }}" style="color: var(--primary); text-decoration: none;">{{ item.author.email }}</a>)
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; min-height: 250px;">
+            <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;">
+                <div>
+                    <h3 style="margin-top: 0; margin-bottom: 0.75rem; font-size: 1.35rem;">{{ item.title }}</h3>
+                    <p style="color: var(--text-main); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem; white-space: pre-wrap;">{{ item.description }}</p>
+                    <p style="font-size: 0.95rem; margin: 0.5rem 0;"><strong>Reported Location:</strong> {{ item.location }}</p>
+                </div>
+                
+                {% if item.image_path %}
+                <div style="max-width: 250px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border);">
+                    <img src="{{ url_for('uploaded_file', filename=item.image_path) }}" alt="{{ item.title }}" style="width: 100%; height: auto; display: block; object-fit: cover;">
+                </div>
+                {% endif %}
+            </div>
+
+            <div style="display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;">
+                <div>
+                    <h4 style="margin: 0 0 0.5rem 0; font-size: 0.95rem; color: var(--text-muted);">Mapped Coordinates Pinpoint</h4>
+                    {% if item.latitude and item.longitude %}
+                        <div id="map-{{ item.id }}" style="height: 200px; border-radius: var(--radius-md); border: 1px solid var(--border); z-index: 1;"></div>
+                    {% else %}
+                        <div style="height: 200px; border-radius: var(--radius-md); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; background: var(--bg-color); color: var(--text-muted);">
+                            📍 No map coordinates provided for this post.
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div style="display: flex; gap: 1rem; margin-top: auto;">
+                    <form action="{{ url_for('admin.approve_item', item_id=item.id) }}" method="POST" style="flex: 1; margin:0;">
+                        <button type="submit" class="btn btn-success" style="width: 100%; padding: 0.8rem; font-size: 0.95rem;">
+                            ✔ Accept Post (Genuine)
+                        </button>
+                    </form>
+                    <form action="{{ url_for('admin.reject_item', item_id=item.id) }}" method="POST" style="flex: 1; margin:0;">
+                        <button type="submit" class="btn" style="width: 100%; padding: 0.8rem; font-size: 0.95rem; background: var(--danger); color: white;">
+                            ✖ Reject Post (Spam/Fake)
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        {% for item in items %}
+            {% if item.latitude and item.longitude %}
+                (function() {
+                    let map = L.map('map-{{ item.id }}').setView([{{ item.latitude }}, {{ item.longitude }}], 15);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '© OpenStreetMap contributors'
+                    }).addTo(map);
+                    L.marker([{{ item.latitude }}, {{ item.longitude }}]).addTo(map);
+                })();
+            {% endif %}
+        {% endfor %}
+    });
+</script>
+{% else %}
+<div class="card" style="text-align: center; padding: 4rem 2rem;">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1.5rem;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+    <h3>All caught up!</h3>
+    <p style="color: var(--text-muted); max-width: 400px; margin: 0.5rem auto 0 auto;">There are currently no pending posts waiting for admin verification. Every lost and found post is genuine and active.</p>
+</div>
+{% endif %}
+
+<!-- CHART.JS INTEGRATION -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // 1. Category Doughnut Chart
+        const ctxCat = document.getElementById('categoryChart').getContext('2d');
+        new Chart(ctxCat, {
+            type: 'doughnut',
+            data: {
+                labels: ['Electronics', 'Documents', 'Personal Items', 'Clothing'],
+                datasets: [{
+                    data: [
+                        {{ stats.cat_electronics }},
+                        {{ stats.cat_documents }},
+                        {{ stats.cat_personal }},
+                        {{ stats.cat_clothing }}
+                    ],
+                    backgroundColor: ['#6366f1', '#10b981', '#f43f5e', '#f59e0b'],
+                    borderWidth: 2,
+                    borderColor: '#ffffff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            font: { family: 'Inter', size: 12 },
+                            color: '#475569'
+                        }
+                    }
+                }
+            }
+        });
+
+        // 2. Bar Chart of Transactions
+        const ctxStatus = document.getElementById('statusChart').getContext('2d');
+        new Chart(ctxStatus, {
+            type: 'bar',
+            data: {
+                labels: ['Lost Reported', 'Found Reported', 'Returned Success'],
+                datasets: [{
+                    label: 'Count',
+                    data: [
+                        {{ stats.total_lost }},
+                        {{ stats.total_found }},
+                        {{ stats.total_returned }}
+                    ],
+                    backgroundColor: ['#fee2e2', '#d1fae5', '#e0e7ff'],
+                    borderColor: ['#f43f5e', '#10b981', '#6366f1'],
+                    borderWidth: 2,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            precision: 0,
+                            font: { family: 'Inter' }
+                        },
+                        grid: { color: '#f1f5f9' }
+                    },
+                    x: {
+                        ticks: { font: { family: 'Inter', weight: 500 } },
+                        grid: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

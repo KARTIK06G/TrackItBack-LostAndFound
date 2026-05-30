@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="card" style="max-width: 600px; margin: 0 auto;">
+    <h2>Post an Item</h2>
+    <p style="color: var(--text-muted); margin-bottom: 2.25rem;">Lost something? Or found something? Report it here to earn points and help the community.</p>
+    
+    <form method="POST" action="{{ url_for('items.post_item') }}" enctype="multipart/form-data">
+        <div class="form-group">
+            <label>Item Type</label>
+            <select name="type" class="form-control" required style="cursor: pointer;">
+                <option value="lost" style="color: black;">I Lost Something</option>
+                <option value="found" style="color: black;">I Found Something (+5 Points!)</option>
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label>Title</label>
+            <input type="text" name="title" class="form-control" placeholder="E.g., Blue iPhone 13, Black Wallet" required>
+        </div>
+        
+        <div class="form-group">
+            <label>Description</label>
+            <textarea name="description" class="form-control" rows="4" placeholder="Provide as much detail as possible..." required></textarea>
+        </div>
+        
+        <div class="form-group">
+            <label>Location</label>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+                <input type="text" name="location" id="locationInput" class="form-control" placeholder="Where was it lost/found? (e.g. Canteen, Library)" required>
+                <button type="button" class="btn" style="background: rgba(255, 255, 255, 0.1); color: var(--accent); border: 1px solid rgba(255, 255, 255, 0.08); white-space: nowrap;" onclick="useCurrentLocation()">📍 Current Location</button>
+            </div>
+            <input type="hidden" name="latitude" id="latitudeInput">
+            <input type="hidden" name="longitude" id="longitudeInput">
+            <div id="map" style="height: 300px; border-radius: var(--radius-md); border: 1px solid var(--border); z-index: 1;"></div>
+            <small style="color: var(--text-muted); display: block; margin-top: 0.5rem;">📍 You can click anywhere on the map above to pin the exact location, drag the marker, or click "Current Location"!</small>
+        </div>
+
+        <script>
+            // Initialize Leaflet Map
+            let map = L.map('map').setView([20.5937, 78.9629], 5); // Default center: India
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            let marker = null;
+
+            async function updateMarker(lat, lng) {
+                document.getElementById('latitudeInput').value = lat;
+                document.getElementById('longitudeInput').value = lng;
+                
+                let locInput = document.getElementById('locationInput');
+                
+                // Show temporary feedback while reverse geocoding runs
+                if (!locInput.value || locInput.value.startsWith('Lat:') || locInput.value.startsWith('Resolving address...')) {
+                    locInput.value = 'Resolving address...';
+                }
+
+                // Premium Reverse Geocoding via OSM Nominatim API
+                try {
+                    const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
+                        headers: {
+                            'Accept-Language': 'en'
+                        }
+                    });
+                    const data = await response.json();
+                    if (data && data.address) {
+                        const addr = data.address;
+                        // Build a concise descriptive address (e.g. Canteen, Building, Road name)
+                        const descriptiveLocation = [
+                            addr.amenity || addr.building || addr.shop || addr.office || addr.tourism || '',
+                            addr.road || addr.suburb || addr.neighbourhood || '',
+                            addr.city || addr.town || addr.county || ''
+                        ].filter(Boolean).join(', ');
+
+                        if (descriptiveLocation.trim()) {
+                            locInput.value = descriptiveLocation;
+                        } else if (data.display_name) {
+                            locInput.value = data.display_name.split(',').slice(0, 3).join(',').trim();
+                        } else {
+                            locInput.value = `Lat: ${lat}, Lng: ${lng}`;
+                        }
+                    } else {
+                        locInput.value = `Lat: ${lat}, Lng: ${lng}`;
+                    }
+                } catch (err) {
+                    console.log("[Reverse Geocoder] API Error: ", err);
+                    if (locInput.value === 'Resolving address...') {
+                        locInput.value = `Lat: ${lat}, Lng: ${lng}`;
+                    }
+                }
+
+                if (marker === null) {
+                    marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+                    marker.on('dragend', function(e) {
+                        let position = marker.getLatLng();
+                        updateMarker(position.lat.toFixed(5), position.lng.toFixed(5));
+                    });
+                } else {
+                    marker.setLatLng([lat, lng]);
+                }
+                map.setView([lat, lng], 15);
+            }
+
+            // Click event on map
+            map.on('click', function(e) {
+                let lat = e.latlng.lat.toFixed(5);
+                let lng = e.latlng.lng.toFixed(5);
+                updateMarker(lat, lng);
+            });
+
+            function useCurrentLocation() {
+                const btn = document.querySelector('button[onclick="useCurrentLocation()"]');
+                const originalText = btn.innerHTML;
+                if ("geolocation" in navigator) {
+                    btn.innerHTML = 'Locating...';
+                    navigator.geolocation.getCurrentPosition(function(position) {
+                        const lat = position.coords.latitude.toFixed(5);
+                        const lng = position.coords.longitude.toFixed(5);
+                        updateMarker(lat, lng);
+                        btn.innerHTML = '📍 Success!';
+                        setTimeout(() => btn.innerHTML = originalText, 2000);
+                    }, function(error) {
+                        alert("Could not get location. Please ensure location services are enabled.");
+                        btn.innerHTML = originalText;
+                    });
+                } else {
+                    alert("Geolocation is not supported by your browser.");
+                }
+            }
+
+            // Automatically attempt to locate user on page load
+            if ("geolocation" in navigator) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    const lat = position.coords.latitude.toFixed(5);
+                    const lng = position.coords.longitude.toFixed(5);
+                    updateMarker(lat, lng);
+                }, function(err) {
+                    // Fail silently, map remains centered at default
+                });
+            }
+
+            // Focus Select-All UX Improvement
+            document.getElementById('locationInput').addEventListener('focus', function() {
+                if (this.value.startsWith('Lat:') || this.value.startsWith('Resolving address...')) {
+                    this.select();
+                }
+            });
+        </script>
+        
+        <div class="form-group">
+            <label>Upload Image (Optional but recommended)</label>
+            <input type="file" name="image" class="form-control" accept="image/png, image/jpeg">
+        </div>
+        
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Post Item</button>
+    </form>
+</div>
+{% endblock %}

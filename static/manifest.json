@@ -1,0 +1,18 @@
+{
+  "name": "TrackItBack - Gamified Lost & Found Campus System",
+  "short_name": "TrackItBack",
+  "description": "Enterprise-grade smart verification system for tracking and retrieving campus lost items.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#6366f1",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/854/854878.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

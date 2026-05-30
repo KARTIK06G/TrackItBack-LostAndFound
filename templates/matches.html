@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h2>Multimodal Matches for: "{{ item.title }}"</h2>
+    <p>Below are potential matches detected by our 3-Dimensional AI & GIS Proximity engine.</p>
+    <a href="{{ url_for('items.dashboard') }}" class="btn" style="background:var(--border);">&larr; Back to Dashboard</a>
+</div>
+
+{% if matches %}
+<div class="matches-table-container">
+    <table class="shiny-table">
+        <thead>
+            <tr>
+                <th>Image</th>
+                <th>Details</th>
+                <th>Type</th>
+                <th>Location Details</th>
+                <th>Multimodal Grading Details</th>
+                <th>Combined Score</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for match in matches %}
+            <tr>
+                <td>
+                    <div class="table-img-container">
+                        {% if match.item.image_path %}
+                            <img src="{{ url_for('uploaded_file', filename=match.item.image_path) }}" alt="{{ match.item.title }}" class="table-item-img" onerror="this.onerror=null; this.style.display='none';">
+                        {% else %}
+                            <div class="table-item-img" style="display:flex; align-items:center; justify-content:center; color:#999; background:#eee; font-size:0.75rem; text-align:center;">No Image</div>
+                        {% endif %}
+                    </div>
+                </td>
+                <td>
+                    <h4 style="margin: 0 0 0.5rem 0;">{{ match.item.title }}</h4>
+                    <p style="color: #666; font-size: 0.85rem; margin: 0; max-width: 230px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">{{ match.item.description }}</p>
+                </td>
+                <td>
+                    <span class="badge badge-{{ match.item.type }}">{{ match.item.type | title }}</span>
+                </td>
+                <td>
+                    <span style="font-size: 0.9rem; font-weight: 600;">{{ match.item.location }}</span>
+                    {% if match.distance_km is not none %}
+                    <br>
+                    <small style="color: var(--secondary); font-weight: 700; font-size: 0.8rem; display: block; margin-top: 0.25rem;">
+                        📍 {% if match.distance_km < 1.0 %}{{ (match.distance_km * 1000) | int }} meters{% else %}{{ match.distance_km }} km{% endif %} away
+                    </small>
+                    {% endif %}
+                </td>
+                <td>
+                    <div style="font-size: 0.8rem; display: flex; flex-direction: column; gap: 0.25rem; color: var(--text-muted);">
+                        <div>📖 <strong>Text Match:</strong> {{ match.text_score }}%</div>
+                        <div>🖼️ <strong>Visual Similarity:</strong> 
+                            {% if match.img_score is not none %}
+                                <span style="font-weight: 700; color: var(--primary);">{{ match.img_score }}%</span>
+                            {% else %}
+                                <span style="color: #999;">N/A (No Image)</span>
+                            {% endif %}
+                        </div>
+                        <div>📍 <strong>GIS Proximity:</strong> 
+                            {% if match.geo_score is not none %}
+                                <span style="font-weight: 700; color: var(--secondary);">{{ match.geo_score }}%</span>
+                            {% else %}
+                                <span style="color: #999;">N/A (No Coordinates)</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <div class="grading-score">
+                        {{ match.score }}%
+                    </div>
+                </td>
+                <td>
+                    <form action="{{ url_for('claims.claim_item', item_id=match.item.id) }}" method="POST" style="margin:0;">
+                        <button type="submit" class="btn btn-success" style="padding: 0.5rem 1rem; font-size: 0.85rem; width:100%;">Claim</button>
+                    </form>
+                    <div style="margin-top: 0.5rem; text-align: center; font-size: 0.8rem;">
+                        <a href="mailto:{{ match.item.author.email }}" style="color: var(--primary); text-decoration: none; font-weight: 600;">Contact Finder</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card" style="text-align: center; padding: 4rem 2rem;">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1.5rem;"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+    <h3 style="color: #666; margin-top:0;">No multimodal matches detected yet.</h3>
+    <p style="color: var(--text-muted); max-width: 400px; margin: 0.5rem auto 0 auto;">We will continually scan incoming reports for visual or text similarity. You will receive a slide-in push alert on your browser the moment a match exceeds 70% confidence!</p>
+</div>
+{% endif %}
+{% endblock %}

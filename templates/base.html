@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrackItBack - Gamified Lost & Found Campus System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#6366f1">
+    
+    <!-- LeafletJS for Interactive Mapping -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    
+    <style>
+        /* Modern Language Switcher styling */
+        .lang-select-container {
+            display: inline-flex;
+            align-items: center;
+            background: rgba(241, 245, 249, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.25rem 0.5rem;
+            margin-left: 1rem;
+        }
+        .lang-select-container select {
+            border: none;
+            background: transparent;
+            font-family: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-main);
+            outline: none;
+            cursor: pointer;
+        }
+        
+        /* Real-Time Push Slide-in Alert Styling */
+        .toast-notification {
+            position: fixed;
+            bottom: 2rem;
+            left: 2rem;
+            width: 320px;
+            background: linear-gradient(135deg, #1e1b4b, #312e81);
+            color: white;
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            padding: 1.25rem;
+            z-index: 99999;
+            display: none;
+            flex-direction: column;
+            gap: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            animation: slideRight 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slideRight {
+            from { transform: translateX(-105%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .toast-close {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.75rem;
+            cursor: pointer;
+            font-size: 1.25rem;
+            color: #a5b4fc;
+            line-height: 1;
+        }
+        .toast-header {
+            font-weight: 700;
+            font-size: 0.95rem;
+            color: #c7d2fe;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .toast-body {
+            font-size: 0.85rem;
+            line-height: 1.4;
+            color: #e0e7ff;
+        }
+        .toast-footer {
+            margin-top: 0.25rem;
+        }
+        .toast-action-btn {
+            display: inline-block;
+            background: var(--primary);
+            color: white;
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+        .toast-action-btn:hover {
+            background: var(--primary-hover);
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{{ url_for('items.dashboard') if current_user.is_authenticated else url_for('auth.login') }}" class="nav-brand">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 6px; margin-bottom: 3px;"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+            <span data-translate="brand">TrackItBack</span>
+        </a>
+        <div class="nav-links" style="display: flex; align-items: center;">
+            {% if current_user.is_authenticated %}
+                {% if current_user.is_admin %}
+                    <a href="{{ url_for('admin.admin_dashboard') }}" style="color: var(--accent); font-weight: 700; border-bottom: 2px solid var(--accent); padding-bottom: 2px;">Admin Panel</a>
+                {% endif %}
+                <a href="{{ url_for('items.all_items') }}" data-translate="browse">Browse Items</a>
+                <a href="{{ url_for('items.post_item') }}" data-translate="post">Post Item</a>
+                <a href="{{ url_for('items.dashboard') }}" data-translate="dashboard">Dashboard</a>
+                <a href="{{ url_for('auth.logout') }}" data-translate="logout">Logout</a>
+            {% else %}
+                <a href="{{ url_for('auth.login') }}" data-translate="login">Login</a>
+                <a href="{{ url_for('auth.register') }}" data-translate="register">Register</a>
+            {% endif %}
+            
+            <!-- Language Selector Dropdown -->
+            <div class="lang-select-container">
+                🌐
+                <select id="langSelect" onchange="changeLanguage(this.value)">
+                    <option value="en">English</option>
+                    <option value="hi">हिंदी</option>
+                    <option value="mr">मराठी</option>
+                </select>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category if category != 'error' else 'error' }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Real-Time Push Match Alert Toast -->
+    <div id="pushNotification" class="toast-notification">
+        <span class="toast-close" onclick="closeToast()">×</span>
+        <div class="toast-header">🔔 Secure Match Alert!</div>
+        <div class="toast-body" id="toastMessage">A potential visual/text match has been detected for your item!</div>
+        <div class="toast-footer">
+            <a id="toastLink" href="#" class="toast-action-btn">Inspect Match</a>
+        </div>
+    </div>
+
+    <!-- Floating Widget Container -->
+    <div class="floating-widget-container">
+        <!-- Chatbot Window -->
+        <div class="chatbot-window" id="chatbotWindow">
+            <div class="chatbot-header">
+                <span data-translate="support_hdr">TrackItBack AI Support</span>
+                <button class="chatbot-close" onclick="toggleChatbot()">×</button>
+            </div>
+            <div class="chatbot-body" id="chatbotBody">
+                <div class="chat-bubble bot" data-translate="welcome_chat">Hi! I'm the TrackItBack AI assistant. Ask me how to post an item, earn points, or find matches!</div>
+            </div>
+            <div class="chatbot-input-area">
+                <input type="text" id="chatbotInput" placeholder="Type a message..." onkeypress="handleChatKeypress(event)">
+                <button onclick="sendMessage()" data-translate="chat_btn">Send</button>
+            </div>
+        </div>
+
+        <!-- Chatbot Floating Action Button -->
+        <button class="fab" onclick="toggleChatbot()">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+        </button>
+    </div>
+
+    <script>
+        // PWA SERVICE WORKER REGISTRATION
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/static/sw.js')
+                    .then(reg => console.log('[PWA Engine] Service Worker Active!', reg))
+                    .catch(err => console.log('[PWA Engine] Service Worker Registration Failed!', err));
+            });
+        }
+
+        // CLIENT-SIDE LOCALIZATION TRANSLATOR SYSTEM
+        const translations = {
+            'en': {
+                'brand': 'TrackItBack',
+                'browse': 'Browse Items',
+                'post': 'Post Item',
+                'dashboard': 'Dashboard',
+                'logout': 'Logout',
+                'login': 'Login',
+                'register': 'Register',
+                'support_hdr': 'TrackItBack AI Support',
+                'chat_btn': 'Send',
+                'welcome_chat': "Hi! I'm the TrackItBack AI assistant. Ask me how to post an item, earn points, or find matches!"
+            },
+            'hi': {
+                'brand': 'ट्रैकइटबैक',
+                'browse': 'सामग्री खोजें',
+                'post': 'सामग्री रिपोर्ट करें',
+                'dashboard': 'डैशबोर्ड',
+                'logout': 'लॉगआउट',
+                'login': 'लॉगिन',
+                'register': 'पंजीकरण',
+                'support_hdr': 'ट्रैकइटबैक एआई सहायता',
+                'chat_btn': 'भेजें',
+                'welcome_chat': "नमस्ते! मैं ट्रैकइटबैक एआई सहायक हूँ। मुझसे पूछें कि कैसे पोस्ट करें, अंक अर्जित करें या मैच खोजें!"
+            },
+            'mr': {
+                'brand': 'ट्रॅकइटबॅक',
+                'browse': 'वस्तू शोधा',
+                'post': 'वस्तू नोंदवा',
+                'dashboard': 'डॅशबोर्ड',
+                'logout': 'लॉगआउट',
+                'login': 'लॉगिन',
+                'register': 'नोंदणी करा',
+                'support_hdr': 'ट्रॅकइटबॅक एआय मदत',
+                'chat_btn': 'पाठवा',
+                'welcome_chat': "नमस्कार! मी ट्रॅकइटबॅक एआय सहाय्यक आहे. मला विचारा की वस्तू कशी नोंदवायची, गुण कसे मिळवायचे किंवा सामने कसे शोधायचे!"
+            }
+        };
+
+        function changeLanguage(lang) {
+            localStorage.setItem('selectedLang', lang);
+            const t = translations[lang];
+            if (!t) return;
+            
+            document.querySelectorAll('[data-translate]').forEach(el => {
+                const key = el.getAttribute('data-translate');
+                if (t[key]) {
+                    el.textContent = t[key];
+                }
+            });
+        }
+
+        // Apply localization settings on page initialization
+        document.addEventListener("DOMContentLoaded", () => {
+            const saved = localStorage.getItem('selectedLang') || 'en';
+            document.getElementById('langSelect').value = saved;
+            changeLanguage(saved);
+            
+            // Check for matches immediately, then check every 10 seconds (Real-Time Notification Engine)
+            {% if current_user.is_authenticated %}
+                pollMatches();
+                setInterval(pollMatches, 10000);
+            {% endif %}
+        });
+
+        // REAL-TIME NOTIFICATION POLLER ENGINE
+        async function pollMatches() {
+            try {
+                const response = await fetch('/api/matches/check');
+                const data = await response.json();
+                if (data.has_match) {
+                    showPushToast(
+                        `🔔 High Confidence Match Found! Your reported item "${data.item_title}" shares a ${data.score}% visual & text similarity with reported item "${data.match_title}".`,
+                        `/matches/${data.item_id}`
+                    );
+                }
+            } catch (err) {
+                console.log("[Notification Engine] Polling error: ", err);
+            }
+        }
+
+        function showPushToast(message, linkUrl) {
+            const toast = document.getElementById('pushNotification');
+            const toastMsg = document.getElementById('toastMessage');
+            const toastLink = document.getElementById('toastLink');
+            
+            // Avoid showing repeatedly if already open
+            if (toast.style.display === 'flex') return;
+            
+            toastMsg.textContent = message;
+            toastLink.href = linkUrl;
+            toast.style.display = 'flex';
+            
+            // Auto close after 8 seconds
+            setTimeout(closeToast, 8000);
+        }
+
+        function closeToast() {
+            document.getElementById('pushNotification').style.display = 'none';
+        }
+
+        // CHATBOT CONTROLLERS
+        function toggleChatbot() {
+            const chatWindow = document.getElementById('chatbotWindow');
+            if (chatWindow.style.display === 'flex') {
+                chatWindow.style.display = 'none';
+            } else {
+                chatWindow.style.display = 'flex';
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chatbotInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            appendMessage('user', message);
+            input.value = '';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+                
+                const data = await response.json();
+                if (data.reply) {
+                    appendMessage('bot', data.reply);
+                }
+            } catch (error) {
+                appendMessage('bot', "Sorry, I'm having trouble connecting to the server.");
+            }
+        }
+
+        function appendMessage(sender, text) {
+            const body = document.getElementById('chatbotBody');
+            const el = document.createElement('div');
+            el.className = 'chat-bubble ' + sender;
+            el.textContent = text;
+            body.appendChild(el);
+            body.scrollTop = body.scrollHeight;
+        }
+
+        function handleChatKeypress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+    </script>
+</body>
+</html>

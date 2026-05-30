@@ -1,0 +1,14 @@
+# Python environment
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Database (Optional: keeps your local test data off GitHub)
+*.db
+*.sqlite3
+instance/
+
+# OS generated files
+.DS_Store
+Thumbs.db

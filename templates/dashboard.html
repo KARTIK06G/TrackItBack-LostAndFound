@@ -1,0 +1,228 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>My Dashboard</h2>
+
+<div class="stats-bar">
+    <div class="stat-item">
+        <div class="stat-value">{{ current_user.trust_score }}</div>
+        <div class="stat-label">Trust Score</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-value">{{ current_user.points }}</div>
+        <div class="stat-label">Points</div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-value">{{ badge }}</div>
+        <div class="stat-label">Current Badge</div>
+    </div>
+</div>
+
+<!-- SECTION: INCOMING CLAIMS (ON MY ITEMS) -->
+{% if incoming_pending or incoming_approved %}
+<div class="card" style="border-left: 5px solid var(--primary);">
+    <h3 style="margin-top: 0; display: flex; align-items: center; gap: 0.5rem; color: var(--primary);">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+        Incoming Claim Operations
+    </h3>
+    
+    <!-- PENDING APPROVAL -->
+    {% if incoming_pending %}
+    <h4 style="margin-bottom: 0.75rem; color: var(--text-main);">Pending Moderation Requests</h4>
+    <ul style="list-style: none; padding: 0; margin-bottom: 2rem;">
+        {% for claim in incoming_pending %}
+        <li style="margin-bottom: 1.25rem; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    Claimant: <strong>{{ claim.claimer.name }}</strong> (Trust Score: <span style="font-weight: 700; color: {% if claim.claimer.trust_score < 30 %}var(--danger){% else %}var(--success){% endif %};">{{ claim.claimer.trust_score }}</span>)
+                    <br>
+                    Claimed Item: <strong>{{ claim.item.title }}</strong>
+                    
+                    {% if claim.claimer.trust_score < 30 %}
+                    <div style="margin-top: 0.5rem; padding: 0.5rem; background: #fee2e2; border-radius: 6px; color: #991b1b; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                        ⚠️ Security Alert: Low Trust claimant detected. Fraud potential high!
+                    </div>
+                    {% endif %}
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <form action="{{ url_for('claims.approve_claim', claim_id=claim.id) }}" method="POST" style="margin: 0;">
+                        <button type="submit" class="btn btn-success" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Approve Claim</button>
+                    </form>
+                    <form action="{{ url_for('claims.reject_claim', claim_id=claim.id) }}" method="POST" style="margin: 0;">
+                        <button type="submit" class="btn" style="background: var(--danger); color: white; padding: 0.5rem 1rem; font-size: 0.85rem;">Reject Spammer</button>
+                    </form>
+                </div>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <!-- APPROVED - PENDING HANDOVER -->
+    {% if incoming_approved %}
+    <h4 style="margin-bottom: 0.75rem; color: var(--text-main);">Handovers Awaiting Verification</h4>
+    <ul style="list-style: none; padding: 0;">
+        {% for claim in incoming_approved %}
+        <li style="margin-bottom: 1.25rem; padding: 1.25rem; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.25); border-radius: var(--radius-md);">
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <div>
+                    Claim Approved! Deliver <strong>{{ claim.item.title }}</strong> to owner <strong>{{ claim.claimer.name }}</strong>.
+                    <br>
+                    <small style="color: var(--text-muted);">Coordinate physical meeting. Scan their QR code or enter their token manually below to complete transaction.</small>
+                </div>
+                
+                <form action="{{ url_for('claims.verify_handover_manual') }}" method="POST" style="display: flex; gap: 0.5rem; max-width: 450px; margin-top: 0.5rem;">
+                    <input type="text" name="token" placeholder="Enter Claim Verification Token" class="form-control" required style="padding: 0.5rem 1rem;">
+                    <button type="submit" class="btn btn-success" style="padding: 0.5rem 1.25rem; white-space: nowrap;">Verify Return</button>
+                </form>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>
+{% endif %}
+
+
+<!-- SECTION: OUTGOING CLAIMS (CLAIMS I MADE) -->
+{% if my_claims %}
+<div class="card" style="border-left: 5px solid var(--secondary); margin-bottom: 2.5rem;">
+    <h3 style="margin-top: 0; color: var(--secondary); display: flex; align-items: center; gap: 0.5rem;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        My Claims Progress Tracker
+    </h3>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 1rem;">
+        {% for claim in my_claims %}
+        <div style="background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1.25rem; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                    <strong style="font-size: 1.05rem;">{{ claim.item.title }}</strong>
+                    {% if claim.status == 'approved' and claim.handover_status == 'pending' %}
+                        <span class="badge" style="background: #d1fae5; color: #065f46;">Approved</span>
+                    {% elif claim.handover_status == 'returned' %}
+                        <span class="badge" style="background: #e2e8f0; color: #475569;">Returned</span>
+                    {% elif claim.status == 'rejected' %}
+                        <span class="badge badge-lost" style="background: #fee2e2; color: #991b1b;">Rejected</span>
+                    {% else %}
+                        <span class="badge" style="background: #fef08a; color: #854d0e;">Pending Appr.</span>
+                    {% endif %}
+                </div>
+                
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">
+                    Posted by: <strong>{{ claim.item.author.name }}</strong> ({{ claim.item.author.email }})
+                </p>
+            </div>
+            
+            {% if claim.status == 'approved' and claim.handover_status == 'pending' %}
+            <div style="text-align: center; border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 0.5rem;">
+                <p style="font-size: 0.8rem; margin: 0 0 0.5rem 0; font-weight: 700; color: var(--text-main);">SHOW DURING HANDOVER:</p>
+                <div id="qrcode-{{ claim.id }}" style="margin: 0.5rem auto; padding: 0.5rem; background: white; display: inline-block; border: 1px solid var(--border); border-radius: 8px;"></div>
+                <div style="margin-top: 0.5rem; font-size: 0.9rem; font-weight: 700; color: var(--primary);">
+                    Token: <code>{{ claim.verification_token }}</code>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- CDN script for client-side QR generation -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        {% for claim in my_claims %}
+            {% if claim.status == 'approved' and claim.handover_status == 'pending' %}
+                new QRCode(document.getElementById("qrcode-{{ claim.id }}"), {
+                    text: window.location.origin + "/claim/handover/{{ claim.verification_token }}",
+                    width: 120,
+                    height: 120,
+                    colorDark : "#0f172a",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.M
+                });
+            {% endif %}
+        {% endfor %}
+    });
+</script>
+{% endif %}
+
+
+<!-- MY ITEMS SECTION -->
+<h3 style="margin-bottom: 0.75rem;">My Reported Items</h3>
+{% if items %}
+<div class="item-grid">
+    {% for item in items %}
+    <div class="item-card">
+        <div class="img-container">
+            {% if item.image_path %}
+                <img src="{{ url_for('uploaded_file', filename=item.image_path) }}" alt="{{ item.title }}" class="item-img" onerror="this.onerror=null; this.style.display='none';">
+            {% else %}
+                <div class="item-img" style="display:flex; align-items:center; justify-content:center; color:#999; text-align:center; background:#f1f5f9;">No Image</div>
+            {% endif %}
+        </div>
+        
+        <div class="item-content">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <div>
+                    <span class="badge badge-{{ item.type }}">{{ item.type | title }}</span>
+                    {% if item.status == 'approved' %}
+                        <span class="badge" style="background: #d1fae5; color: #065f46;">Approved</span>
+                    {% elif item.status == 'returned' %}
+                        <span class="badge" style="background: #e2e8f0; color: #475569;">Returned</span>
+                    {% elif item.status == 'rejected' %}
+                        <span class="badge badge-lost" style="background: #fee2e2; color: #991b1b;">Rejected</span>
+                    {% else %}
+                        <span class="badge" style="background: #fef08a; color: #854d0e;">Pending</span>
+                    {% endif %}
+                </div>
+                <small style="color: #666;">{{ item.date.strftime('%Y-%m-%d') }}</small>
+            </div>
+            <h4 style="margin: 0.5rem 0;">{{ item.title }}</h4>
+            <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                {{ item.description }}
+            </p>
+            <p style="font-size: 0.9rem; margin-bottom: 1rem;"><strong>Location:</strong> {{ item.location }}</p>
+            
+            {% if item.latitude and item.longitude %}
+                <div id="map-{{ item.id }}" style="height: 150px; border-radius: var(--radius-md); margin-top: 0.5rem; margin-bottom: 1rem; border: 1px solid var(--border); z-index: 1;"></div>
+            {% endif %}
+            
+            {% if item.status != 'returned' %}
+            <a href="{{ url_for('matches.view_matches', item_id=item.id) }}" class="btn btn-primary" style="width: 100%; text-align: center; box-sizing: border-box;">View AI Matches</a>
+            {% else %}
+            <button class="btn" style="width: 100%; cursor: not-allowed; background: #e2e8f0; color: #64748b;" disabled>Returned & Closed</button>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        {% for item in items %}
+            {% if item.latitude and item.longitude %}
+                (function() {
+                    let miniMap = L.map('map-{{ item.id }}', {
+                        zoomControl: false,
+                        dragging: false,
+                        scrollWheelZoom: false,
+                        doubleClickZoom: false,
+                        boxZoom: false
+                    }).setView([{{ item.latitude }}, {{ item.longitude }}], 15);
+
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19
+                    }).addTo(miniMap);
+
+                    L.marker([{{ item.latitude }}, {{ item.longitude }}]).addTo(miniMap);
+                })();
+            {% endif %}
+        {% endfor %}
+    });
+</script>
+{% else %}
+<p>You haven't posted any items yet. <a href="{{ url_for('items.post_item') }}">Post one now!</a></p>
+{% endif %}
+{% endblock %}
